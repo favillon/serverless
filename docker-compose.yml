@@ -1,0 +1,80 @@
+services:
+  localstack:
+    image: localstack/localstack:3
+    container_name: serveless-localstack
+    ports:
+      - "4566:4566"
+      - "4510-4559:4510-4559"
+    environment:
+      - SERVICES=lambda,logs,iam
+      - LAMBDA_DOCKER_NETWORK=app-net
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_DEFAULT_REGION=us-east-1
+    volumes:
+      - localstack-data:/var/lib/localstack
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - app-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: serveless-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${PG_USER:-appuser}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-apppassword}
+      POSTGRES_DB: ${PG_DB:-appdb}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./dataset:/dataset:ro
+    networks:
+      - app-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-appuser} -d ${PG_DB:-appdb}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mongo:
+    image: mongo:7
+    container_name: serveless-mongo
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-mongoadmin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-mongopassword}
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-appdb}
+    volumes:
+      - mongo-data:/data/db
+      - ./dataset:/dataset:ro
+    networks:
+      - app-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  localstack-data:
+  pg-data:
+  mongo-data:
+
+networks:
+  app-net:
+    driver: bridge
+    name: app-net

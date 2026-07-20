@@ -1,0 +1,28 @@
+# === Variables de entorno (credenciales BD, etc.) ===
+.env
+
+# === Frontend .env ===
+frontend/.env
+
+# === Datasets descargables por scripts/init.sh ===
+# Se descargan automáticamente desde Kaggle al correr ./scripts/init.sh
+dataset/*.csv
+dataset/*.zip
+
+# === Artefactos de build ===
+scripts/function.zip
+
+# === Dependencias instaladas dentro de lambdas ===
+# pip3 install --target las genera dentro de cada lambda
+lambdas/*/package/
+
+# === Caches de Python ===
+**/__pycache__/
+*.pyc
+
+# === macOS / editor ===
+.DS_Store
+.idea/
+
+# === Logs ===
+*.log
