@@ -1,4 +1,4 @@
-# Proyecto Serverless — FIFA World Cup 2026
+# Proyecto Serverless — IMDb Movies / FIFA World Cup 2026
 
 LocalStack (Lambda) + Postgres 16 + Mongo 7 para exponer datos del dataset
 FIFA World Cup 2026 vía Lambda con Function URL.
