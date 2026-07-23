@@ -215,6 +215,182 @@ docker exec -it serveless-postgres psql -U appuser -d appdb
 docker exec -it serveless-mongo mongosh -u mongoadmin -p mongopassword --authenticationDatabase admin appdb
 ```
 
+## Deploy en Google Cloud (producción)
+
+Migración de LocalStack → **Cloud Run functions (gen2)** + **Cloud SQL Postgres 16** (sin Mongo).
+
+### Arquitectura
+
+| Componente | Tecnología |
+|---|---|
+| Compute | 16 Cloud Run functions gen2 (Python 3.12) — HTTP trigger, escalado a cero |
+| Base de datos | Cloud SQL Postgres 16 (db-custom-1-3840, IP pública) |
+| Conexión a BD | Cloud SQL Python Connector + pg8000 |
+| Frontend | Cloud Run + nginx (build multi-stage Docker) |
+
+### Prerrequisitos
+
+- Python 3.12+
+- [gcloud CLI](https://cloud.google.com/sdk/docs/install) logueado (`gcloud auth login`)
+- Proyecto GCP con [billing habilitado](https://cloud.google.com/billing/docs/how-to/manage-billing-account)
+- Datasets descargados en `dataset/` (o corre `scripts/init.sh` para descargarlos)
+
+### 1. Setup del proyecto GCP (una vez)
+
+```bash
+# Crear proyecto (o usa uno existente)
+gcloud projects create serveless-fifa-imdb --name="Serveless FIFA+IMDb"
+gcloud config set project serveless-fifa-imdb
+
+# Vincular billing
+gcloud beta billing accounts list
+gcloud beta billing projects link serveless-fifa-imdb --billing-account=XXXXX
+
+# Habilitar APIs necesarias
+gcloud services enable \
+  runfunctions.googleapis.com \
+  run.googleapis.com \
+  sqladmin.googleapis.com \
+  cloudsql.googleapis.com \
+  storage.googleapis.com \
+  iamcredentials.googleapis.com \
+  artifactregistry.googleapis.com \
+  cloudbuild.googleapis.com
+
+# Fijar región
+gcloud config set run/region europe-west1
+```
+
+### 2. Configurar entorno
+
+```bash
+cp gcp/.env.gcp.example gcp/.env.gcp
+nano gcp/.env.gcp   # editar PROJECT_ID, REGION, DB_PASSWORD, DB_ROOT_PASSWORD
+```
+
+Variables en `gcp/.env.gcp`:
+| Variable | Descripción | Default |
+|---|---|---|
+| `PROJECT_ID` | ID del proyecto GCP | `serveless-fifa-imdb` |
+| `REGION` | Región de deploy | `europe-west1` |
+| `INSTANCE_ID` | Nombre de la instancia Cloud SQL | `serveless-pg16` |
+| `DB_NAME` | Nombre de la base de datos | `appdb` |
+| `DB_USER` | Usuario de la BD | `appuser` |
+| `DB_PASSWORD` | Password del usuario (generar uno seguro) | |
+| `DB_ROOT_PASSWORD` | Password del usuario postgres | |
+| `SERVICE_ACCOUNT` | SA para las functions (se crea automáticamente) | |
+| `GCS_BUCKET` | Bucket para datasets | `serveless-fifa-imdb-datasets` |
+
+### 3. (Opcional) Service Account dedicada
+
+```bash
+gcloud iam service-accounts create serveless-functions \
+  --display-name="Serveless Functions SA"
+
+gcloud projects add-iam-policy-binding serveless-fifa-imdb \
+  --member="serviceAccount:serveless-functions@serveless-fifa-imdb.iam.gserviceaccount.com" \
+  --role="roles/cloudsql.client"
+
+gcloud projects add-iam-policy-binding serveless-fifa-imdb \
+  --member="serviceAccount:serveless-functions@serveless-fifa-imdb.iam.gserviceaccount.com" \
+  --role="roles/run.invoker"
+```
+
+### 4. Despliegue completo (un comando)
+
+```bash
+source gcp/.env.gcp && ./gcp/up-all.sh
+```
+
+**Qué hace `up-all.sh`:**
+1. **Cloud SQL**: si la instancia no existe → la crea y carga datos (tablas `jugadores_fifa` con ~54.600 registros y `peliculas_imdb` con ~276). Si existe pero está detenida → la reactiva (datos intactos). Si ya está activa → no hace nada.
+2. **16 Cloud Functions**: despliega todas las funciones de agregación (fútbol + películas + `mi_funcion` para estado/jugadores). Cada función se conecta autónomamente a la BD vía Cloud SQL Auth Connector.
+3. **Frontend**: genera `frontend/.env.production` con las URLs de las 15 funciones de agregación detectadas automáticamente, luego despliega el frontend en Cloud Run con nginx.
+
+> **Primera vez**: ~40 min (instancia ~5 min + functions ~30 min + frontend ~3 min).
+> **Re-ejecución**: ~35 min (solo redeploy de functions, no recarga datos).
+
+### 5. Comandos individuales
+
+```bash
+# Desplegar solo las 16 functions (idempotente)
+source gcp/.env.gcp && ./gcp/deploy-all.sh
+
+# Desplegar una función específica
+./gcp/deploy-function.sh top_goleadores
+
+# Inicializar BD desde cero (instancia + tablas + datos)
+./gcp/init-cloudsql.sh
+
+# Regenerar .env.production desde URLs vivas de las functions
+./gcp/gen-frontend-env.sh
+```
+
+### 6. Apagar / Encender (ahorro de costes)
+
+El grueso del coste es Cloud SQL (~$35/mes). Las funciones y el frontend escalan a
+cero sin tráfico ($0). Dos estrategias:
+
+#### Pausar (recomendado para ahorrar entre usos)
+
+```bash
+# Detiene la instancia SQL. Datos conservados.
+./gcp/down-all.sh
+```
+
+- Coste residual: ~$3/mes (storage 20GB SSD + GCS + AR)
+- Para reanudar: `source gcp/.env.gcp && ./gcp/up-all.sh` (~2 min, datos intactos)
+
+#### Destruir (cero coste)
+
+```bash
+# Borra functions + frontend + instancia SQL (pierde datos). Requiere confirmación.
+./gcp/down-all.sh --destroy
+
+# También borra bucket GCS + imágenes Artifact Registry (cero absoluto)
+./gcp/down-all.sh --destroy --include-data
+```
+
+- Coste: $0/mes
+- Para recrear: `source gcp/.env.gcp && ./gcp/up-all.sh` (~40 min, recarga datos)
+
+### 7. Costes estimados
+
+| Recurso | Corriendo | Pausado | Destruido |
+|---|---|---|---|
+| Cloud SQL db-custom-1-3840 | ~$35/mes | ~$3/mes (storage) | $0 |
+| Cloud Run (16 functions + frontend) | ~$0 (escala a cero) | ~$0 | $0 |
+| GCS + Artifact Registry | ~$0.10/mes | ~$0.10/mes | $0 (con `--include-data`) |
+| **Total** | **~$35/mes** | **~$3.10/mes** | **$0** |
+
+### 8. Verificación
+
+```bash
+# Estado de la BD
+curl https://mi-funcion-gnrr6azgdq-ew.a.run.app/estado
+# → {"status":"connected","jugadores":54600,"peliculas":276,...}
+
+# Una agregación (top goleadores)
+curl https://top-goleadores-gnrr6azgdq-ew.a.run.app/
+# → {"labels":["Memphis Zerrouki",...],"values":[24,...]}
+
+# Jugadores paginados
+curl "https://mi-funcion-gnrr6azgdq-ew.a.run.app/jugadores?limit=3"
+
+# Frontend
+curl https://frontend-178095482813.europe-west1.run.app/
+```
+
+### 9. Referencia rápida
+
+| Comando | Qué hace |
+|---|---|
+| `source gcp/.env.gcp && ./gcp/up-all.sh` | Levanta todo (BD + datos + functions + frontend) |
+| `./gcp/down-all.sh` | Pausa BD (~$3/mes). Reactivar: `up-all.sh` |
+| `./gcp/down-all.sh --destroy` | Destruye todo ($0/mes). Requiere confirmación |
+| `./gcp/gen-frontend-env.sh` | Regenera `.env.production` desde URLs vivas |
+| `source gcp/.env.gcp && ./gcp/deploy-all.sh` | Redeploy de las 16 functions |
+
 ## Variables de entorno (`.env`)
 
 ```

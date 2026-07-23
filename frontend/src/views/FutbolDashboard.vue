@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, inject, type Ref } from 'vue'
-import type { Datasource } from '../lib/api'
+import { computed } from 'vue'
+import type { BarSeries, ScatterSeries, ExtendedSeries } from '../lib/api'
 import { api } from '../lib/api'
-import { useFifaChart, extractSeries } from '../composables/useFifaChart'
+import { useFifaChart } from '../composables/useFifaChart'
 import DashboardGrid from '../components/DashboardGrid.vue'
 import DashboardCard from '../components/DashboardCard.vue'
 import type { ChartData } from '../components/DashboardCard.vue'
@@ -10,23 +10,21 @@ import BarChart from '../components/charts/BarChart.vue'
 import DonutChart from '../components/charts/DonutChart.vue'
 import ScatterChart from '../components/charts/ScatterChart.vue'
 
-const datasource = inject<Ref<Datasource>>('datasource')!
+const topGol = useFifaChart(() => api.topGoleadores())
+const golesSel = useFifaChart(() => api.golesPorSeleccion())
+const distPos = useFifaChart(() => api.distribucionPosiciones())
+const xgGoals = useFifaChart(() => api.xgVsGoals())
+const distEdad = useFifaChart(() => api.distribucionEdad())
+const tarjetas = useFifaChart(() => api.tarjetasPorEquipo())
+const jovenes = useFifaChart(() => api.jugadoresJovenes())
 
-const topGol = useFifaChart((_ds) => api.topGoleadores(), datasource)
-const golesSel = useFifaChart((_ds) => api.golesPorSeleccion(), datasource)
-const distPos = useFifaChart((_ds) => api.distribucionPosiciones(), datasource)
-const xgGoals = useFifaChart((_ds) => api.xgVsGoals(), datasource)
-const distEdad = useFifaChart((_ds) => api.distribucionEdad(), datasource)
-const tarjetas = useFifaChart((_ds) => api.tarjetasPorEquipo(), datasource)
-const jovenes = useFifaChart((_ds) => api.jugadoresJovenes(), datasource)
-
-const topGolSeries = computed(() => extractSeries(topGol.data.value, datasource.value))
-const golesSelSeries = computed(() => extractSeries(golesSel.data.value, datasource.value))
-const distPosSeries = computed(() => extractSeries(distPos.data.value, datasource.value))
-const xgGoalsSeries = computed(() => extractSeries(xgGoals.data.value, datasource.value))
-const distEdadSeries = computed(() => extractSeries(distEdad.data.value, datasource.value))
-const tarjetasSeries = computed(() => extractSeries(tarjetas.data.value, datasource.value))
-const jovenesSeries = computed(() => extractSeries(jovenes.data.value, datasource.value))
+const topGolSeries = computed<BarSeries | null>(() => topGol.data.value as BarSeries | null)
+const golesSelSeries = computed<BarSeries | null>(() => golesSel.data.value as BarSeries | null)
+const distPosSeries = computed<BarSeries | null>(() => distPos.data.value as BarSeries | null)
+const xgGoalsSeries = computed<ScatterSeries | null>(() => xgGoals.data.value as ScatterSeries | null)
+const distEdadSeries = computed<BarSeries | null>(() => distEdad.data.value as BarSeries | null)
+const tarjetasSeries = computed<BarSeries | null>(() => tarjetas.data.value as BarSeries | null)
+const jovenesSeries = computed<ExtendedSeries | null>(() => jovenes.data.value as ExtendedSeries | null)
 </script>
 
 <template>
@@ -34,7 +32,6 @@ const jovenesSeries = computed(() => extractSeries(jovenes.data.value, datasourc
     <DashboardCard
       title="Top 10 Goleadores"
       description="Jugadores con más goles en el torneo"
-      :datasource="datasource"
       :loading="topGol.loading.value"
       :error="topGol.error.value"
       chart-type="bar"
@@ -53,7 +50,6 @@ const jovenesSeries = computed(() => extractSeries(jovenes.data.value, datasourc
     <DashboardCard
       title="Goles por Selección"
       description="Goles totales acumulados por equipo"
-      :datasource="datasource"
       :loading="golesSel.loading.value"
       :error="golesSel.error.value"
       chart-type="bar"
@@ -71,7 +67,6 @@ const jovenesSeries = computed(() => extractSeries(jovenes.data.value, datasourc
     <DashboardCard
       title="Distribución por Posición"
       description="Cantidad de jugadores en cada posición"
-      :datasource="datasource"
       :loading="distPos.loading.value"
       :error="distPos.error.value"
       chart-type="donut"
@@ -87,7 +82,6 @@ const jovenesSeries = computed(() => extractSeries(jovenes.data.value, datasourc
     <DashboardCard
       title="xG vs Goles por Equipo"
       description="Promedio de goles esperados vs goles reales"
-      :datasource="datasource"
       :loading="xgGoals.loading.value"
       :error="xgGoals.error.value"
       chart-type="scatter"
@@ -105,7 +99,6 @@ const jovenesSeries = computed(() => extractSeries(jovenes.data.value, datasourc
     <DashboardCard
       title="Distribución de Edad"
       description="Jugadores por rango etario"
-      :datasource="datasource"
       :loading="distEdad.loading.value"
       :error="distEdad.error.value"
       chart-type="bar"
@@ -123,7 +116,6 @@ const jovenesSeries = computed(() => extractSeries(jovenes.data.value, datasourc
     <DashboardCard
       title="Tarjetas Amarillas por Equipo"
       description="Total de amarillas acumuladas por selección"
-      :datasource="datasource"
       :loading="tarjetas.loading.value"
       :error="tarjetas.error.value"
       chart-type="bar"
@@ -141,7 +133,6 @@ const jovenesSeries = computed(() => extractSeries(jovenes.data.value, datasourc
     <DashboardCard
       title="Jugadores más Jóvenes"
       description="Top 20 jugadores con menor edad"
-      :datasource="datasource"
       :loading="jovenes.loading.value"
       :error="jovenes.error.value"
       chart-type="bar"

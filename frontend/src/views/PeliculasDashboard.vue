@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, inject, type Ref } from 'vue'
-import type { Datasource, ExtendedSeries } from '../lib/api'
+import { computed } from 'vue'
+import type { BarSeries, ExtendedSeries } from '../lib/api'
 import { api } from '../lib/api'
-import { useFifaChart, extractSeries } from '../composables/useFifaChart'
+import { useFifaChart } from '../composables/useFifaChart'
 import DashboardGrid from '../components/DashboardGrid.vue'
 import DashboardCard from '../components/DashboardCard.vue'
 import type { ChartData } from '../components/DashboardCard.vue'
@@ -10,25 +10,23 @@ import BarChart from '../components/charts/BarChart.vue'
 import DonutChart from '../components/charts/DonutChart.vue'
 import ScatterChart from '../components/charts/ScatterChart.vue'
 
-const datasource = inject<Ref<Datasource>>('datasource')!
+const peliculasDecada = useFifaChart(() => api.peliculasPorDecada())
+const topDirectores = useFifaChart(() => api.topDirectores())
+const peliculasGenero = useFifaChart(() => api.peliculasPorGenero())
+const peliculasPais = useFifaChart(() => api.peliculasPorPais())
+const topRating = useFifaChart(() => api.topPeliculasRating())
+const topRecaudacion = useFifaChart(() => api.topPeliculasRecaudacion())
+const budgetRevenue = useFifaChart(() => api.budgetVsRevenue())
+const clasificacion = useFifaChart(() => api.peliculasPorClasificacion())
 
-const peliculasDecada = useFifaChart((_ds) => api.peliculasPorDecada(), datasource)
-const topDirectores = useFifaChart((_ds) => api.topDirectores(), datasource)
-const peliculasGenero = useFifaChart((_ds) => api.peliculasPorGenero(), datasource)
-const peliculasPais = useFifaChart((_ds) => api.peliculasPorPais(), datasource)
-const topRating = useFifaChart((_ds) => api.topPeliculasRating(), datasource)
-const topRecaudacion = useFifaChart((_ds) => api.topPeliculasRecaudacion(), datasource)
-const budgetRevenue = useFifaChart((_ds) => api.budgetVsRevenue(), datasource)
-const clasificacion = useFifaChart((_ds) => api.peliculasPorClasificacion(), datasource)
-
-const decadaSeries = computed(() => extractSeries(peliculasDecada.data.value, datasource.value) as ExtendedSeries | null)
-const directoresSeries = computed(() => extractSeries(topDirectores.data.value, datasource.value) as ExtendedSeries | null)
-const generoSeries = computed(() => extractSeries(peliculasGenero.data.value, datasource.value) as ExtendedSeries | null)
-const paisSeries = computed(() => extractSeries(peliculasPais.data.value, datasource.value) as ExtendedSeries | null)
-const ratingSeries = computed(() => extractSeries(topRating.data.value, datasource.value) as ExtendedSeries | null)
-const recaudacionSeries = computed(() => extractSeries(topRecaudacion.data.value, datasource.value) as ExtendedSeries | null)
-const budgetSeries = computed(() => extractSeries(budgetRevenue.data.value, datasource.value) as ExtendedSeries | null)
-const clasifSeries = computed(() => extractSeries(clasificacion.data.value, datasource.value) as ExtendedSeries | null)
+const decadaSeries = computed<BarSeries | null>(() => peliculasDecada.data.value as BarSeries | null)
+const directoresSeries = computed<BarSeries | null>(() => topDirectores.data.value as BarSeries | null)
+const generoSeries = computed<BarSeries | null>(() => peliculasGenero.data.value as BarSeries | null)
+const paisSeries = computed<BarSeries | null>(() => peliculasPais.data.value as BarSeries | null)
+const ratingSeries = computed<ExtendedSeries | null>(() => topRating.data.value as ExtendedSeries | null)
+const recaudacionSeries = computed<ExtendedSeries | null>(() => topRecaudacion.data.value as ExtendedSeries | null)
+const budgetSeries = computed<ExtendedSeries | null>(() => budgetRevenue.data.value as ExtendedSeries | null)
+const clasifSeries = computed<BarSeries | null>(() => clasificacion.data.value as BarSeries | null)
 </script>
 
 <template>
@@ -36,7 +34,6 @@ const clasifSeries = computed(() => extractSeries(clasificacion.data.value, data
     <DashboardCard
       title="Películas por Década"
       description="Cantidad de películas por década"
-      :datasource="datasource"
       :loading="peliculasDecada.loading.value"
       :error="peliculasDecada.error.value"
       chart-type="bar"
@@ -54,7 +51,6 @@ const clasifSeries = computed(() => extractSeries(clasificacion.data.value, data
     <DashboardCard
       title="Top 10 Directores"
       description="Directores con más películas"
-      :datasource="datasource"
       :loading="topDirectores.loading.value"
       :error="topDirectores.error.value"
       chart-type="bar"
@@ -73,7 +69,6 @@ const clasifSeries = computed(() => extractSeries(clasificacion.data.value, data
     <DashboardCard
       title="Distribución por Género"
       description="Películas por género principal"
-      :datasource="datasource"
       :loading="peliculasGenero.loading.value"
       :error="peliculasGenero.error.value"
       chart-type="donut"
@@ -89,7 +84,6 @@ const clasifSeries = computed(() => extractSeries(clasificacion.data.value, data
     <DashboardCard
       title="Distribución por País"
       description="País de producción"
-      :datasource="datasource"
       :loading="peliculasPais.loading.value"
       :error="peliculasPais.error.value"
       chart-type="donut"
@@ -105,7 +99,6 @@ const clasifSeries = computed(() => extractSeries(clasificacion.data.value, data
     <DashboardCard
       title="Top 10 IMDb Rating"
       description="Películas mejor calificadas"
-      :datasource="datasource"
       :loading="topRating.loading.value"
       :error="topRating.error.value"
       chart-type="bar"
@@ -135,7 +128,6 @@ const clasifSeries = computed(() => extractSeries(clasificacion.data.value, data
     <DashboardCard
       title="Top 10 Recaudación"
       description="Películas con mayor recaudación"
-      :datasource="datasource"
       :loading="topRecaudacion.loading.value"
       :error="topRecaudacion.error.value"
       chart-type="bar"
@@ -165,7 +157,6 @@ const clasifSeries = computed(() => extractSeries(clasificacion.data.value, data
     <DashboardCard
       title="Presupuesto vs Recaudación"
       description="Relación inversión-ingresos (escala log)"
-      :datasource="datasource"
       :loading="budgetRevenue.loading.value"
       :error="budgetRevenue.error.value"
       chart-type="scatter"
@@ -200,7 +191,6 @@ const clasifSeries = computed(() => extractSeries(clasificacion.data.value, data
     <DashboardCard
       title="Distribución por Clasificación"
       description="Clasificación por edades"
-      :datasource="datasource"
       :loading="clasificacion.loading.value"
       :error="clasificacion.error.value"
       chart-type="donut"

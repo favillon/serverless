@@ -1,4 +1,3 @@
-export type Datasource = 'postgres' | 'mongo'
 export type Tab = 'futbol' | 'peliculas'
 
 export interface BarSeries {
@@ -24,18 +23,13 @@ export interface ExtendedSeries {
   nationalities?: string[]
 }
 
-export interface DualResponse {
-  postgres: BarSeries | ScatterSeries | ExtendedSeries | { error: string }
-  mongo: BarSeries | ScatterSeries | ExtendedSeries | { error: string }
-}
-
 function apiUrl(key: string): string {
   const url = import.meta.env[key] as string | undefined
   if (!url) throw new Error(`Missing env var: ${key}`)
   return url
 }
 
-async function fetchSeries(url: string): Promise<DualResponse> {
+async function fetchSeries(url: string): Promise<BarSeries | ScatterSeries | ExtendedSeries> {
   const res = await fetch(url)
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`)
   return res.json()

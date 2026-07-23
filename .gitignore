@@ -16,6 +16,9 @@ scripts/function.zip
 # pip3 install --target las genera dentro de cada lambda
 lambdas/*/package/
 
+# === Credenciales GCP ===
+gcp/.env.gcp
+
 # === Caches de Python ===
 **/__pycache__/
 *.pyc
@@ -26,3 +29,10 @@ lambdas/*/package/
 
 # === Logs ===
 *.log
+
+# === gcloud SDK local (herramienta, no código) ===
+google-cloud-sdk/
+google-cloud-cli-*.tar.gz
+
+# === Generado por gcp/gen-frontend-env.sh ===
+frontend/.env.production

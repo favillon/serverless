@@ -5,7 +5,6 @@ import CardHeader from './ui/CardHeader.vue'
 import CardContent from './ui/CardContent.vue'
 import CardTitle from './ui/CardTitle.vue'
 import CardDescription from './ui/CardDescription.vue'
-import Badge from './ui/Badge.vue'
 import Skeleton from './ui/Skeleton.vue'
 import Button from './ui/Button.vue'
 import Dialog from './ui/Dialog.vue'
@@ -36,7 +35,6 @@ export interface ExtraOptions {
 interface Props {
   title: string
   description?: string
-  datasource: string
   loading: boolean
   error: string | null
   chartType?: 'bar' | 'donut' | 'scatter'
@@ -67,9 +65,6 @@ const open = ref(false)
           >
             <Maximize2 class="h-3.5 w-3.5" />
           </Button>
-          <Badge :variant="datasource === 'postgres' ? 'default' : 'secondary'">
-            {{ datasource === 'postgres' ? 'PG' : 'Mongo' }}
-          </Badge>
         </div>
       </div>
     </CardHeader>
